@@ -1,0 +1,670 @@
+# Tutorial Instalasi Playwright MCP Menggunakan Docker
+## Integrasi Browser Automation dengan Claude Code untuk AI UX Testing
+
+**Platform:** Windows 11  
+**Container Runtime:** Docker Desktop  
+**AI Agent:** Claude Code  
+**Browser Automation:** Playwright MCP  
+**Browser:** Chromium (Headless)  
+**Metode instalasi:** Docker Image
+
+---
+
+# 1. Tujuan
+
+Tutorial ini menjelaskan cara memasang dan mengintegrasikan Playwright MCP menggunakan Docker agar dapat digunakan oleh AI Agent.
+
+Setelah instalasi berhasil, AI Agent dapat:
+
+1. Membuka website melalui browser.
+2. Melakukan navigasi antarhalaman.
+3. Membaca struktur dan elemen UI.
+4. Mengisi form.
+5. Mengklik tombol dan menu.
+6. Melakukan interaksi dengan aplikasi.
+7. Mengambil screenshot.
+8. Mengumpulkan informasi untuk evaluasi UX.
+
+Arsitektur yang akan dibangun:
+
+```text
+Windows 11
+│
+├── VS Code
+│   │
+│   └── Claude Code
+│       │
+│       └── Playwright MCP Client
+│               │
+│               │ STDIO / MCP
+│               ▼
+│           Docker Desktop
+│               │
+│               └── Playwright MCP Container
+│                       │
+│                       └── Chromium Browser
+│                               │
+│                               ▼
+│                         Web Application
+```
+
+**Prinsip utama:** Docker menjalankan browser automation server, sedangkan Claude Code bertindak sebagai AI Agent yang mengirimkan instruksi melalui MCP.
+
+---
+
+# 2. Prerequisites
+
+Pastikan beberapa software berikut sudah tersedia.
+
+| Software | Keterangan |
+|---|---|
+| Windows 11 | Operating System |
+| Docker Desktop | Menjalankan container |
+| VS Code | IDE |
+| Claude Code CLI | AI Agent |
+| Internet | Mengunduh Docker image |
+
+Tidak perlu meng-install Node.js atau Playwright secara langsung di Windows untuk pendekatan Docker MCP ini.
+
+## 2.1 Verifikasi Docker
+
+Buka PowerShell atau terminal VS Code.
+
+Jalankan:
+
+```powershell
+docker --version
+```
+
+Kemudian:
+
+```powershell
+docker info
+```
+
+Jika Docker berjalan dengan benar, informasi Docker Engine akan ditampilkan.
+
+Jika Docker belum tersedia, install Docker Desktop:
+
+https://www.docker.com/products/docker-desktop/
+
+Konfigurasi yang disarankan:
+
+- Gunakan Linux containers.
+- Aktifkan WSL 2 backend.
+- Pastikan Docker Engine dalam keadaan running.
+
+## 2.2 Verifikasi Claude Code
+
+Jalankan:
+
+```powershell
+claude --version
+```
+
+Pastikan Claude Code CLI sudah terpasang dan dapat digunakan.
+
+Dokumentasi:
+
+https://docs.anthropic.com/en/docs/claude-code/overview
+
+---
+
+# 3. Download Playwright MCP Docker Image
+
+Playwright MCP menyediakan Docker image resmi dari Microsoft.
+
+Image:
+
+```text
+mcr.microsoft.com/playwright/mcp
+```
+
+Jalankan:
+
+```powershell
+docker pull mcr.microsoft.com/playwright/mcp
+```
+
+Tunggu sampai proses download selesai.
+
+Verifikasi image:
+
+```powershell
+docker images
+```
+
+Pastikan image Playwright MCP sudah tersedia.
+
+Catatan:
+
+Image ini sudah menyediakan MCP server dan browser Chromium dalam lingkungan container. Kita tidak perlu membuat Dockerfile sendiri untuk tahap awal.
+
+---
+
+# 4. Konfigurasi Playwright MCP di Claude Code
+
+Pada tahap ini, kita menghubungkan Claude Code dengan Playwright MCP yang berjalan di Docker.
+
+Ada dua pendekatan:
+
+- Konfigurasi khusus satu project.
+- Konfigurasi untuk seluruh project pada user yang sama.
+
+Untuk PoC, disarankan menggunakan konfigurasi project agar integrasi lebih mudah dikelola.
+
+## 4.1 Membuat Project Testing
+
+Buat folder:
+
+```powershell
+mkdir ai-ux-testing
+cd ai-ux-testing
+```
+
+Buka folder tersebut menggunakan VS Code.
+
+```powershell
+code .
+```
+
+## 4.2 Membuat File .mcp.json
+
+Di root project, buat file:
+
+```text
+.mcp.json
+```
+
+Isi dengan konfigurasi berikut:
+
+```json
+{
+  "mcpServers": {
+    "playwright": {
+      "type": "stdio",
+      "command": "docker",
+      "args": [
+        "run",
+        "-i",
+        "--rm",
+        "--init",
+        "--pull=always",
+        "mcr.microsoft.com/playwright/mcp"
+      ]
+    }
+  }
+}
+```
+
+Penjelasan:
+
+| Parameter | Fungsi |
+|---|---|
+| type | Menggunakan transport STDIO |
+| command | Menjalankan Docker |
+| run | Membuat container |
+| -i | Menjaga STDIN tetap terbuka untuk komunikasi MCP |
+| --rm | Menghapus container setelah berhenti |
+| --init | Menggunakan init process |
+| --pull=always | Memeriksa dan mengambil image terbaru |
+| image | Playwright MCP resmi |
+
+Dengan konfigurasi tersebut, Claude Code akan menjalankan container ketika MCP server diperlukan.
+
+Tidak perlu menjalankan container secara manual setiap kali memulai sesi Claude Code.
+
+## 4.3 Mengaktifkan MCP
+
+Buka terminal pada root project.
+
+Jalankan:
+
+```powershell
+claude
+```
+
+Jika Claude Code meminta persetujuan untuk mempercayai konfigurasi MCP project, periksa konfigurasi lalu berikan persetujuan.
+
+Untuk melihat status MCP:
+
+```text
+/mcp
+```
+
+Cari server bernama:
+
+```text
+playwright
+```
+
+Pastikan statusnya connected.
+
+Jika belum terhubung, periksa:
+
+- Docker Desktop sedang berjalan.
+- Image berhasil di-download.
+- File `.mcp.json` berada di root project.
+- Konfigurasi JSON valid.
+- Claude Code memiliki akses menjalankan Docker.
+
+---
+
+# 5. Verifikasi Browser Automation
+
+Setelah MCP terhubung, kita akan melakukan pengujian pertama.
+
+Gunakan website demo dari Playwright:
+
+```text
+https://demo.playwright.dev/todomvc
+```
+
+Berikan instruksi berikut kepada Claude Code:
+
+```text
+Gunakan Playwright MCP untuk melakukan pengujian.
+
+1. Buka https://demo.playwright.dev/todomvc
+2. Identifikasi elemen input untuk membuat todo.
+3. Tambahkan tiga todo:
+   - Create ETL Pipeline
+   - Configure Collector
+   - Execute Pipeline
+4. Tandai todo pertama sebagai completed.
+5. Ambil screenshot halaman.
+6. Laporkan hasil interaksi.
+```
+
+Jika berhasil, Claude Code akan:
+
+1. Memanggil Playwright MCP.
+2. Membuka browser Chromium.
+3. Mengakses website.
+4. Membaca struktur halaman.
+5. Mengisi input.
+6. Melakukan interaksi.
+7. Mengambil screenshot.
+8. Mengembalikan hasil kepada AI.
+
+**Verifikasi keberhasilan:** tiga todo muncul dan todo pertama berstatus completed.
+
+---
+
+# 6. Menguji Aplikasi Lokal
+
+Selanjutnya, kita coba menghubungkan Playwright dengan aplikasi yang berjalan di laptop.
+
+Misalnya aplikasi berjalan pada:
+
+```text
+http://localhost:8080
+```
+
+Ada hal penting yang harus diperhatikan.
+
+Ketika browser berjalan di dalam Docker, `localhost` mengarah ke container itu sendiri, bukan ke Windows host.
+
+Untuk mengakses aplikasi yang berjalan langsung di Windows, gunakan:
+
+```text
+http://host.docker.internal:8080
+```
+
+Contoh instruksi kepada Claude Code:
+
+```text
+Gunakan Playwright MCP.
+
+Buka:
+http://host.docker.internal:8080
+
+Periksa:
+1. Apakah halaman login dapat dibuka?
+2. Apakah terdapat username dan password field?
+3. Apakah tombol login tersedia?
+4. Apakah layout halaman terlihat konsisten?
+
+Jangan melakukan login terlebih dahulu.
+Ambil screenshot dan laporkan hasil observasi.
+```
+
+Jika aplikasi berjalan pada Docker container lain, gunakan hostname service/container yang dapat dijangkau melalui Docker network yang sama.
+
+Jika aplikasi berjalan pada server staging, gunakan URL staging yang dapat diakses oleh container.
+
+---
+
+# 7. Implementasi Awal AI UX Testing
+
+Setelah browser automation berhasil, kita bisa mulai melakukan simulasi UX.
+
+## 7.1 Definisikan Persona
+
+Buat folder:
+
+```text
+personas/
+```
+
+Buat file:
+
+```text
+personas/developer.md
+```
+
+Contoh:
+
+```markdown
+# Persona: Pipeline Developer
+
+## Profile
+
+Role:
+Pipeline Developer
+
+Technical Knowledge:
+Advanced
+
+Application Experience:
+Beginner
+
+## Responsibilities
+
+- Create ETL pipelines
+- Configure pipeline nodes
+- Connect components
+- Execute pipelines
+
+## Expectations
+
+- Clear navigation
+- Understandable labels
+- Consistent interaction
+- Clear validation feedback
+
+## Testing Behavior
+
+- Do not read application documentation.
+- Discover features through the UI.
+- Do not assume undocumented behavior.
+- Record confusing interactions.
+- Record every obstacle encountered.
+```
+
+## 7.2 Definisikan Scenario
+
+Buat folder:
+
+```text
+scenarios/
+```
+
+Buat file:
+
+```text
+scenarios/create-pipeline.md
+```
+
+Contoh:
+
+```markdown
+# Scenario: Create ETL Pipeline
+
+## Objective
+
+Create a new ETL pipeline.
+
+## Requirements
+
+The pipeline must contain:
+
+- Collector
+- Parser
+- Distributor
+
+## Expected Outcome
+
+- Pipeline is successfully created.
+- All required nodes exist.
+- All nodes are connected correctly.
+- Pipeline is saved.
+
+## UX Evaluation
+
+Evaluate:
+
+1. Navigation clarity.
+2. Component discoverability.
+3. Interaction clarity.
+4. Configuration usability.
+5. Error feedback.
+6. Save confirmation.
+```
+
+## 7.3 Jalankan Simulasi
+
+Berikan instruksi:
+
+```text
+Kamu adalah AI UX Testing Agent.
+
+Baca persona:
+personas/developer.md
+
+Baca skenario:
+scenarios/create-pipeline.md
+
+Gunakan Playwright MCP untuk menjalankan
+skenario tersebut pada aplikasi staging.
+
+Ketentuan:
+
+1. Bertindak sesuai persona.
+2. Jangan membaca source code aplikasi.
+3. Jangan membaca dokumentasi aplikasi.
+4. Temukan fitur berdasarkan UI.
+5. Catat setiap kesulitan.
+6. Ambil screenshot pada tahapan penting.
+7. Jangan melakukan tindakan destruktif.
+
+Setelah selesai, buat laporan UX Testing
+dalam format Markdown.
+```
+
+Pada tahap ini, Claude Code sudah dapat digunakan sebagai AI Persona Tester.
+
+---
+
+# 8. Troubleshooting
+
+## 8.1 Docker Command Not Found
+
+Error:
+
+```text
+docker is not recognized
+```
+
+Penyebab:
+
+- Docker Desktop belum terpasang.
+- Docker CLI belum masuk PATH.
+- Terminal belum dibuka ulang.
+
+Solusi:
+
+Restart terminal dan verifikasi Docker Desktop.
+
+## 8.2 Docker Engine Not Running
+
+Error:
+
+```text
+Cannot connect to the Docker daemon
+```
+
+Solusi:
+
+1. Buka Docker Desktop.
+2. Tunggu sampai Docker Engine running.
+3. Jalankan kembali `docker info`.
+
+## 8.3 Playwright MCP Tidak Terhubung
+
+Periksa:
+
+```powershell
+docker images
+```
+
+Pastikan image Playwright MCP tersedia.
+
+Kemudian periksa kembali `.mcp.json` dan jalankan:
+
+```text
+/mcp
+```
+
+## 8.4 Website Localhost Tidak Bisa Dibuka
+
+Jika website berjalan di Windows host, jangan menggunakan:
+
+```text
+http://localhost:8080
+```
+
+Gunakan:
+
+```text
+http://host.docker.internal:8080
+```
+
+Pastikan juga aplikasi memang berjalan dan port dapat diakses.
+
+## 8.5 Browser Tidak Menemukan Elemen UI
+
+Kemungkinan:
+
+- Halaman belum selesai dimuat.
+- Elemen belum tersedia.
+- Elemen tidak memiliki accessibility information yang baik.
+- Selector atau referensi elemen sudah berubah.
+
+Minta AI mengambil snapshot halaman terbaru sebelum melakukan interaksi berikutnya.
+
+---
+
+# 9. Keamanan
+
+Playwright MCP memiliki kemampuan mengontrol browser, sehingga perlu diperlakukan sebagai tool dengan hak akses yang cukup besar.
+
+Rekomendasi:
+
+1. Gunakan akun testing khusus.
+2. Gunakan staging environment.
+3. Jangan menggunakan credential production.
+4. Jangan menyimpan password di prompt.
+5. Jangan membuka akses MCP ke jaringan publik.
+6. Batasi website yang boleh diuji.
+7. Jangan memberikan izin untuk menghapus data penting.
+8. Review tindakan yang berpotensi destruktif.
+
+Docker container bukan jaminan isolasi keamanan penuh.
+
+Playwright MCP juga bukan security boundary. Pembatasan tool membantu mengurangi kesalahan agent, tetapi tidak menggantikan kontrol keamanan pada host dan aplikasi.
+
+Untuk tahap awal, gunakan hanya aplikasi dan website yang memang diizinkan untuk diuji.
+
+---
+
+# 10. Struktur Project Setelah Instalasi
+
+Struktur akhir yang disarankan:
+
+```text
+ai-ux-testing/
+│
+├── .mcp.json
+│
+├── personas/
+│   ├── developer.md
+│   ├── operator.md
+│   └── manager.md
+│
+├── scenarios/
+│   ├── create-pipeline.md
+│   ├── execute-pipeline.md
+│   └── monitor-pipeline.md
+│
+├── prompts/
+│   ├── persona-agent.md
+│   └── ux-evaluator.md
+│
+├── evidence/
+│   └── screenshots/
+│
+└── reports/
+    └── ux-testing-report.md
+```
+
+Catatan: screenshot dan report perlu disimpan secara eksplisit melalui mekanisme artifact yang digunakan agent. Jangan menganggap semua hasil browser otomatis tersimpan ke folder project.
+
+---
+
+# 11. Checklist Instalasi
+
+Gunakan checklist berikut untuk memastikan instalasi selesai.
+
+- [ ] Docker Desktop terpasang.
+- [ ] Docker Engine berjalan.
+- [ ] Claude Code CLI tersedia.
+- [ ] Playwright MCP image berhasil di-download.
+- [ ] Project AI UX Testing dibuat.
+- [ ] File `.mcp.json` dibuat.
+- [ ] Playwright MCP terhubung dengan Claude Code.
+- [ ] Website demo berhasil dibuka.
+- [ ] AI berhasil melakukan interaksi browser.
+- [ ] Screenshot berhasil dihasilkan.
+- [ ] Aplikasi lokal berhasil diakses.
+- [ ] Persona dan scenario berhasil digunakan.
+
+---
+
+# 12. Referensi Resmi
+
+1. Playwright Docker Documentation  
+   https://playwright.dev/docs/docker
+
+2. Playwright MCP Documentation  
+   https://playwright.dev/docs/getting-started-mcp
+
+3. Playwright MCP GitHub  
+   https://github.com/microsoft/playwright-mcp
+
+4. Docker Desktop  
+   https://www.docker.com/products/docker-desktop/
+
+5. Claude Code MCP Documentation  
+   https://docs.anthropic.com/en/docs/claude-code/mcp
+
+---
+
+# 13. Kesimpulan
+
+Dengan konfigurasi ini, Playwright MCP dapat dijalankan sepenuhnya di dalam Docker tanpa meng-install browser automation dependency secara langsung di Windows.
+
+Claude Code menjadi AI Agent yang mengendalikan browser melalui MCP.
+
+Fondasi ini dapat dikembangkan lebih jauh menjadi AI UX Testing Framework dengan kemampuan:
+
+- Multi-persona simulation.
+- Automated user journey.
+- UX heuristic evaluation.
+- Screenshot evidence collection.
+- UX report generation.
+- UX regression testing.
+
+**Target PoC pertama:** satu aplikasi staging, satu persona Pipeline Developer, dan satu skenario Create ETL Pipeline.
+
+Setelah PoC berhasil, barulah dikembangkan menjadi sistem multi-persona dan multi-application testing.
